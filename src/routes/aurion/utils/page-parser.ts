@@ -41,6 +41,7 @@ const WORDY_RE = /^\p{L}[\p{L}\s]*$/u;
 const EMPTY_MSG_RE = /ui-datatable-empty-message/, DATA_RI_RE = /data-ri=/;
 const PARTIAL_OPEN = "]]>";
 const PARTIAL_TAG_RE = /<(update|insertBefore|insertAfter|delete|redirect|eval|error|extension)\b([^>]*?)(\/?)>/g;
+const CDATA_ERROR = "Réponse partielle Aurion malformée (CDATA)";
 const CDATA_OPEN = "<![CDATA[", CDATA_CLOSE = "]]>", CDATA_LEAD_RE = /^\s*<!\[CDATA\[/, CDATA_STRIP_RE = /<!\[CDATA\[|\]\]>/g;
 const attrs = (s: string): Record<string, string> => {
   const o: Record<string, string> = {};
@@ -163,10 +164,12 @@ export const PageParser = {
       let text = "", pos = 0;
       for (let open = slice.indexOf(CDATA_OPEN); open !== -1; open = CDATA_LEAD_RE.test(slice.slice(pos)) ? slice.indexOf(CDATA_OPEN, pos) : -1) {
         const close = slice.indexOf(CDATA_CLOSE, open + 9);
+        if (close === -1) throw new Error(CDATA_ERROR);
         text += slice.slice(open + 9, close);
         pos = close + 3;
       }
-      return slice.slice(pos).includes(CDATA_CLOSE) ? (() => { throw new Error("Réponse partielle Aurion malformée (CDATA)"); })() : text;
+      if (slice.slice(pos).includes(CDATA_CLOSE)) throw new Error(CDATA_ERROR);
+      return text;
     };
     const child = (n: "name" | "message", from: number, to: number): string | undefined => CHILD_RE[n].exec(body.slice(from, Math.max(from, to)))?.[1]?.replace(CDATA_STRIP_RE, "").trim();
     PARTIAL_TAG_RE.lastIndex = 0;
